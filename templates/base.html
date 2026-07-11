@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Smart Campus Complaint Portal{% endblock %}</title>
+    <!-- Fonts and Icons -->
+    <link href="https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    {% block head %}{% endblock %}
+</head>
+<body class="{% block body_class %}{% endblock %}">
+
+    {% if current_user.is_authenticated %}
+    <!-- Sidebar Navigation -->
+    <aside class="sidebar">
+        <div class="logo-container">
+            <i class="bx bxs-shield-quarter logo-icon"></i>
+            <span class="logo-text">CampusCare</span>
+        </div>
+        
+        <ul class="nav-links">
+            <li class="{% if request.path == url_for('dashboard') %}active{% endif %}">
+                <a href="{{ url_for('dashboard') }}">
+                    <i class="bx bxs-dashboard"></i>
+                    <span>Dashboard</span>
+                </a>
+            </li>
+            {% if current_user.role == 'student' %}
+            <li class="{% if request.path == url_for('submit_complaint') %}active{% endif %}">
+                <a href="{{ url_for('submit_complaint') }}">
+                    <i class="bx bxs-file-plus"></i>
+                    <span>Submit Issue</span>
+                </a>
+            </li>
+            {% endif %}
+            {% if current_user.role == 'admin' %}
+            <li class="{% if request.path == url_for('admin_panel') %}active{% endif %}">
+                <a href="{{ url_for('admin_panel') }}">
+                    <i class="bx bxs-cog"></i>
+                    <span>Admin Panel</span>
+                </a>
+            </li>
+            {% endif %}
+        </ul>
+
+        <div class="user-profile-section">
+            <div class="profile-info">
+                <div class="avatar">
+                    {{ current_user.name[0] }}
+                </div>
+                <div class="profile-details">
+                    <span class="profile-name" title="{{ current_user.name }}">{{ current_user.name }}</span>
+                    <span class="profile-role">{{ current_user.role }}</span>
+                </div>
+            </div>
+            <a href="{{ url_for('logout') }}" class="logout-btn">
+                <i class="bx bx-log-out"></i>
+                <span>Logout</span>
+            </a>
+        </div>
+    </aside>
+    {% endif %}
+
+    <!-- Main Content Area -->
+    <main class="main-content" style="{% if not current_user.is_authenticated %}margin-left: 0; padding: 0;{% endif %}">
+        {% if current_user.is_authenticated %}
+        <!-- Header -->
+        <header class="header">
+            <div class="header-title">
+                <h1>{% block header_title %}Dashboard{% endblock %}</h1>
+                <p>{% block header_subtitle %}Track and resolve campus issues.{% endblock %}</p>
+            </div>
+            
+            <div class="header-actions">
+                <!-- Notifications Bell -->
+                <div class="notif-wrapper">
+                    <button class="notif-btn" id="notif-toggle">
+                        <i class="bx bxs-bell"></i>
+                        {% if notifications %}
+                        <span class="notif-badge" id="notif-count">{{ notifications|length }}</span>
+                        {% endif %}
+                    </button>
+                    
+                    <div class="notif-dropdown" id="notif-menu">
+                        <div class="notif-header">
+                            <h3>Notifications</h3>
+                            {% if notifications %}
+                            <button id="mark-all-read">Mark all as read</button>
+                            {% endif %}
+                        </div>
+                        <div class="notif-list" id="notif-list-container">
+                            {% if notifications %}
+                                {% for notif in notifications %}
+                                <div class="notif-item">
+                                    <span class="notif-item-msg">{{ notif.message }}</span>
+                                    <span class="notif-item-time">{{ notif.created_at.strftime('%Y-%m-%d %H:%M') }}</span>
+                                </div>
+                                {% endfor %}
+                            {% else %}
+                                <div class="empty-notif" id="empty-notif-msg">No new notifications</div>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </header>
+        {% endif %}
+
+        <!-- Flash messages -->
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                <ul class="alerts">
+                    {% for category, message in messages %}
+                        <li class="alert alert-{{ category }}">{{ message }}</li>
+                    {% endfor %}
+                </ul>
+            {% endif %}
+        {% endwith %}
+
+        {% block content %}{% endblock %}
+    </main>
+
+    <script>
+        // Notification Dropdown Toggle
+        const notifToggle = document.getElementById('notif-toggle');
+        const notifMenu = document.getElementById('notif-menu');
+        const markAllRead = document.getElementById('mark-all-read');
+        const notifCount = document.getElementById('notif-count');
+        const emptyNotifMsg = document.getElementById('empty-notif-msg');
+        const notifListContainer = document.getElementById('notif-list-container');
+
+        if (notifToggle) {
+            notifToggle.addEventListener('click', (e) => {
+                e.stopPropagation();
+                notifMenu.classList.toggle('show');
+            });
+            
+            document.addEventListener('click', () => {
+                notifMenu.classList.remove('show');
+            });
+
+            notifMenu.addEventListener('click', (e) => {
+                e.stopPropagation();
+            });
+        }
+
+        if (markAllRead) {
+            markAllRead.addEventListener('click', () => {
+                fetch("{{ url_for('read_all_notifications') }}", {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    }
+                })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        if (notifCount) notifCount.remove();
+                        markAllRead.remove();
+                        notifListContainer.innerHTML = '<div class="empty-notif">No new notifications</div>';
+                    }
+                })
+                .catch(err => console.error(err));
+            });
+        }
+    </script>
+    {% block scripts %}{% endblock %}
+</body>
+</html>

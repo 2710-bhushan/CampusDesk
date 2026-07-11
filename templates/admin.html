@@ -1,0 +1,436 @@
+{% extends "base.html" %}
+
+{% block title %}Admin Panel - CampusCare{% endblock %}
+{% block header_title %}System Admin Control Panel{% endblock %}
+{% block header_subtitle %}Analyze complaints, update user account roles, and inspect database audit logs.{% endblock %}
+
+{% block content %}
+<!-- Tab Navigation -->
+<div class="toolbar" style="margin-bottom: 2rem; padding: 0.75rem 1.25rem;">
+    <div style="display: flex; gap: 0.5rem; width: 100%; flex-wrap: wrap;">
+        <button class="btn tab-btn-admin active" onclick="switchAdminTab('tab-analytics')">
+            <i class="bx bx-pie-chart-alt-2"></i> Analytics
+        </button>
+        <button class="btn btn-secondary tab-btn-admin" onclick="switchAdminTab('tab-complaints')">
+            <i class="bx bx-list-ul"></i> Manage Tickets
+        </button>
+        <button class="btn btn-secondary tab-btn-admin" onclick="switchAdminTab('tab-users')">
+            <i class="bx bx-group"></i> Manage Users
+        </button>
+        <button class="btn btn-secondary tab-btn-admin" onclick="switchAdminTab('tab-logs')">
+            <i class="bx bx-history"></i> Audit Logs
+        </button>
+    </div>
+</div>
+
+<!-- TAB 1: ANALYTICS -->
+<div id="tab-analytics" class="admin-tab-content">
+    <!-- Mini Stats Row -->
+    <div class="stats-grid" style="margin-bottom: 2rem;">
+        <div class="stat-card">
+            <div>
+                <div class="stat-value">{{ stats.total }}</div>
+                <div class="stat-label">Total Tickets</div>
+            </div>
+            <div class="stat-icon total"><i class="bx bx-calculator"></i></div>
+        </div>
+        <div class="stat-card">
+            <div>
+                <div class="stat-value">{{ stats.open }}</div>
+                <div class="stat-label">Active Open</div>
+            </div>
+            <div class="stat-icon open"><i class="bx bx-error"></i></div>
+        </div>
+        <div class="stat-card">
+            <div>
+                <div class="stat-value">{{ stats.progress }}</div>
+                <div class="stat-label">In Progress</div>
+            </div>
+            <div class="stat-icon progress"><i class="bx bx-time-five"></i></div>
+        </div>
+        <div class="stat-card">
+            <div>
+                <div class="stat-value">{{ stats.resolved }}</div>
+                <div class="stat-label">Resolved</div>
+            </div>
+            <div class="stat-icon resolved"><i class="bx bx-check-double"></i></div>
+        </div>
+    </div>
+
+    <!-- Charts Grid -->
+    <div class="dashboard-grid" style="grid-template-columns: 1fr 1fr; margin-bottom: 2rem;">
+        <div class="complaint-card" style="padding: 1.5rem;">
+            <h3 style="font-family: 'Outfit', sans-serif; font-size: 1.1rem; margin-bottom: 1rem; color: white;">Tickets by Current Status</h3>
+            <div style="max-height: 250px; display: flex; justify-content: center;">
+                <canvas id="statusChart"></canvas>
+            </div>
+        </div>
+
+        <div class="complaint-card" style="padding: 1.5rem;">
+            <h3 style="font-family: 'Outfit', sans-serif; font-size: 1.1rem; margin-bottom: 1rem; color: white;">Tickets by Department Category</h3>
+            <div style="max-height: 250px; display: flex; justify-content: center;">
+                <canvas id="categoryChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <div class="complaint-card" style="padding: 1.5rem; margin-bottom: 2rem;">
+        <h3 style="font-family: 'Outfit', sans-serif; font-size: 1.1rem; margin-bottom: 1rem; color: white;">Filing Volume Trend (Last 7 Days)</h3>
+        <div style="height: 250px; width: 100%;">
+            <canvas id="trendChart"></canvas>
+        </div>
+    </div>
+</div>
+
+<!-- TAB 2: MANAGE COMPLAINTS -->
+<div id="tab-complaints" class="admin-tab-content" style="display: none;">
+    <div class="complaint-card" style="padding: 1.5rem; overflow-x: auto;">
+        <div class="card-title" style="margin-bottom: 1rem;">
+            <span>System Ticket Database</span>
+        </div>
+        <table style="width: 100%; border-collapse: collapse; font-size: 0.85rem; text-align: left;">
+            <thead>
+                <tr style="border-bottom: 1px solid var(--border-color); color: var(--text-secondary);">
+                    <th style="padding: 0.75rem;">ID</th>
+                    <th style="padding: 0.75rem;">Subject</th>
+                    <th style="padding: 0.75rem;">Category</th>
+                    <th style="padding: 0.75rem;">Reporter</th>
+                    <th style="padding: 0.75rem;">Assignee</th>
+                    <th style="padding: 0.75rem;">Status</th>
+                    <th style="padding: 0.75rem; text-align: right;">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for comp in complaints %}
+                <tr style="border-bottom: 1px solid var(--border-color);">
+                    <td style="padding: 0.75rem;">#{{ comp.id }}</td>
+                    <td style="padding: 0.75rem;">
+                        <strong>{{ comp.title }}</strong>
+                        <div style="font-size: 0.75rem; color: var(--text-muted); max-width: 300px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+                            {{ comp.description }}
+                        </div>
+                    </td>
+                    <td style="padding: 0.75rem;"><span class="tag" style="padding: 2px 6px;">{{ comp.category }}</span></td>
+                    <td style="padding: 0.75rem;">{{ comp.student.name }}</td>
+                    <td style="padding: 0.75rem;">{{ comp.assigned_staff.name if comp.assigned_staff else 'None' }}</td>
+                    <td style="padding: 0.75rem;"><span class="badge {{ comp.status.lower().replace(' ', '-') }}">{{ comp.status }}</span></td>
+                    <td style="padding: 0.75rem; text-align: right;">
+                        <div style="display: flex; gap: 0.35rem; justify-content: flex-end;">
+                            <button class="btn btn-secondary" style="font-size: 0.75rem; padding: 4px 8px;" onclick="openUpdateModal({{ comp.id }}, '{{ comp.status }}', '{{ comp.assigned_to_id or '' }}')">
+                                Edit
+                            </button>
+                            <form method="POST" action="{{ url_for('admin_delete_complaint', complaint_id=comp.id) }}" onsubmit="return confirm('Are you sure you want to delete this ticket?');">
+                                <button type="submit" class="btn" style="background: var(--danger-bg); color: var(--danger); font-size: 0.75rem; padding: 4px 8px;">
+                                    Delete
+                                </button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- TAB 3: MANAGE USERS -->
+<div id="tab-users" class="admin-tab-content" style="display: none;">
+    <div class="dashboard-grid">
+        <!-- Users list table -->
+        <div class="complaint-card" style="padding: 1.5rem; overflow-x: auto;">
+            <div class="card-title" style="margin-bottom: 1rem;">
+                <span>Registered Campus Accounts</span>
+            </div>
+            <table style="width: 100%; border-collapse: collapse; font-size: 0.85rem; text-align: left;">
+                <thead>
+                    <tr style="border-bottom: 1px solid var(--border-color); color: var(--text-secondary);">
+                        <th style="padding: 0.5rem;">User</th>
+                        <th style="padding: 0.5rem;">Role</th>
+                        <th style="padding: 0.5rem;">Role & Dept Override</th>
+                        <th style="padding: 0.5rem; text-align: right;">Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for user in users %}
+                    <tr style="border-bottom: 1px solid var(--border-color);">
+                        <td style="padding: 0.5rem;">
+                            <strong>{{ user.name }}</strong>
+                            <div style="font-size: 0.75rem; color: var(--text-secondary);">{{ user.email }}</div>
+                        </td>
+                        <td style="padding: 0.5rem;">
+                            <span class="tag" style="text-transform: uppercase; font-size: 0.7rem;">{{ user.role }}</span>
+                        </td>
+                        <td style="padding: 0.5rem;">
+                            <form method="POST" action="{{ url_for('admin_change_role', user_id=user.id) }}" style="display: flex; gap: 0.25rem; align-items: center;">
+                                <select name="role" class="form-control" style="font-size: 0.75rem; padding: 2px 6px; width: 90px;" {% if user.id == current_user.id %}disabled{% endif %}>
+                                    <option value="student" {% if user.role == 'student' %}selected{% endif %}>Student</option>
+                                    <option value="staff" {% if user.role == 'staff' %}selected{% endif %}>Staff</option>
+                                    <option value="admin" {% if user.role == 'admin' %}selected{% endif %}>Admin</option>
+                                </select>
+                                <input type="text" name="department" placeholder="Dept" class="form-control" style="font-size: 0.75rem; padding: 2px 6px; width: 100px;" value="{{ user.department or '' }}" {% if user.role == 'student' or user.id == current_user.id %}disabled{% endif %}>
+                                <button type="submit" class="btn btn-secondary" style="font-size: 0.75rem; padding: 2px 6px;" {% if user.id == current_user.id %}disabled{% endif %}>Save</button>
+                            </form>
+                        </td>
+                        <td style="padding: 0.5rem; text-align: right;">
+                            {% if user.id != current_user.id %}
+                            <form method="POST" action="{{ url_for('admin_delete_user', user_id=user.id) }}" onsubmit="return confirm('Deleting this user will remove all active associations. Proceed?');">
+                                <button type="submit" class="btn btn-sm" style="background: var(--danger-bg); color: var(--danger); font-size: 0.75rem; padding: 3px 6px;"><i class="bx bx-trash"></i></button>
+                            </form>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Add User Form -->
+        <div class="complaint-card" style="padding: 1.5rem; height: fit-content;">
+            <div class="card-title" style="margin-bottom: 1rem;">
+                <span>Create Campus Account</span>
+            </div>
+            <form method="POST" action="{{ url_for('admin_add_user') }}">
+                <div class="form-group">
+                    <label for="reg-name">Full Name</label>
+                    <input type="text" id="reg-name" name="name" class="form-control" placeholder="e.g. Bruce Banner" required>
+                </div>
+                <div class="form-group">
+                    <label for="reg-email">Email Address</label>
+                    <input type="email" id="reg-email" name="email" class="form-control" placeholder="username@campus.edu" required>
+                </div>
+                <div class="form-group">
+                    <label for="reg-password">Temporary Password</label>
+                    <input type="password" id="reg-password" name="password" class="form-control" placeholder="••••••••" required>
+                </div>
+                <div class="form-group">
+                    <label for="reg-role">System Role</label>
+                    <select id="reg-role" name="role" class="form-control" onchange="toggleRegDept(this.value)" required>
+                        <option value="student">Student</option>
+                        <option value="staff">Staff (Technician)</option>
+                        <option value="admin">Administrator</option>
+                    </select>
+                </div>
+                <div class="form-group" id="reg-dept-group" style="display: none;">
+                    <label for="reg-dept">Staff Department</label>
+                    <input type="text" id="reg-dept" name="department" class="form-control" placeholder="e.g. IT Services, Facilities">
+                </div>
+                <button type="submit" class="btn" style="width: 100%; justify-content: center; margin-top: 1rem;">
+                    Register Account <i class="bx bx-user-plus"></i>
+                </button>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- TAB 4: AUDIT LOGS -->
+<div id="tab-logs" class="admin-tab-content" style="display: none;">
+    <div class="complaint-card" style="padding: 1.5rem; overflow-x: auto;">
+        <div class="card-title" style="margin-bottom: 1rem;">
+            <span>Audit Trail / Content Changes Check</span>
+        </div>
+        <table style="width: 100%; border-collapse: collapse; font-size: 0.85rem; text-align: left;">
+            <thead>
+                <tr style="border-bottom: 1px solid var(--border-color); color: var(--text-secondary);">
+                    <th style="padding: 0.75rem;">Timestamp</th>
+                    <th style="padding: 0.75rem;">Ticket</th>
+                    <th style="padding: 0.75rem;">State Transition</th>
+                    <th style="padding: 0.75rem;">Comments</th>
+                    <th style="padding: 0.75rem;">Updated By</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for log in logs %}
+                <tr style="border-bottom: 1px solid var(--border-color);">
+                    <td style="padding: 0.75rem;">{{ log.created_at.strftime('%Y-%m-%d %H:%M:%S') }}</td>
+                    <td style="padding: 0.75rem;">
+                        <strong>#{{ log.complaint_id }}</strong><br>
+                        <small style="color: var(--text-secondary);">{{ log.complaint.title }}</small>
+                    </td>
+                    <td style="padding: 0.75rem;">
+                        <span style="color: var(--text-muted);">{{ log.status_from }}</span> 
+                        &rarr; 
+                        <span class="badge {{ log.status_to.lower().replace(' ', '-') }}">{{ log.status_to }}</span>
+                    </td>
+                    <td style="padding: 0.75rem; max-width: 250px;">"{{ log.comment }}"</td>
+                    <td style="padding: 0.75rem;">{{ log.updated_by.name }} ({{ log.updated_by.role|capitalize }})</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Modal: Update & Assign Status (Shared with admin panel) -->
+<div class="modal" id="update-modal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3 class="modal-title">Update Issue Assignment</h3>
+            <button class="close-btn" onclick="closeModal('update-modal')">&times;</button>
+        </div>
+        <form id="update-form" method="POST" action="">
+            <div class="form-group">
+                <label for="assigned_to">Assign Technician / Staff</label>
+                <select name="assigned_to" id="assigned_to" class="form-control">
+                    <option value="">-- Choose Staff --</option>
+                    {% for staff in staff_members %}
+                    <option value="{{ staff.id }}">{{ staff.name }} ({{ staff.department or 'General' }})</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="status-select">Status</label>
+                <select name="status" id="status-select" class="form-control" required>
+                    <option value="Open">Open</option>
+                    <option value="In Progress">In Progress</option>
+                    <option value="Resolved">Resolved</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="update-comment">Action Comments</label>
+                <textarea name="comment" id="update-comment" class="form-control" placeholder="Describe the changes or action details..." required></textarea>
+            </div>
+
+            <div style="display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 1.5rem;">
+                <button type="button" class="btn btn-secondary" onclick="closeModal('update-modal')">Cancel</button>
+                <button type="submit" class="btn">Apply Changes</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    function openModal(id) {
+        document.getElementById(id).classList.add('show');
+    }
+
+    function closeModal(id) {
+        document.getElementById(id).classList.remove('show');
+    }
+
+    function openUpdateModal(complaintId, currentStatus, currentAssignee) {
+        const form = document.getElementById('update-form');
+        form.action = `/update-status/${complaintId}`;
+
+        const statusSelect = document.getElementById('status-select');
+        if (statusSelect) statusSelect.value = currentStatus;
+
+        const assignSelect = document.getElementById('assigned_to');
+        if (assignSelect) assignSelect.value = currentAssignee;
+
+        document.getElementById('update-comment').value = 'Updated via Admin Control Panel.';
+        openModal('update-modal');
+    }
+
+    // Switch Tabs in Admin Panel
+    function switchAdminTab(tabId) {
+        // Toggle tab visibility
+        document.querySelectorAll('.admin-tab-content').forEach(tab => {
+            tab.style.display = 'none';
+        });
+        document.getElementById(tabId).style.display = 'block';
+
+        // Toggle button states
+        const btns = document.querySelectorAll('.tab-btn-admin');
+        btns.forEach(btn => {
+            btn.classList.add('btn-secondary');
+        });
+        event.currentTarget.classList.remove('btn-secondary');
+    }
+
+    function toggleRegDept(val) {
+        const deptGroup = document.getElementById('reg-dept-group');
+        if (val === 'staff') {
+            deptGroup.style.display = 'block';
+        } else {
+            deptGroup.style.display = 'none';
+        }
+    }
+
+    // Chart.js Implementations
+    document.addEventListener("DOMContentLoaded", () => {
+        // Parse python stats passed dynamically
+        const statusCounts = {{ status_counts | tojson }};
+        const categoryCounts = {{ category_counts | tojson }};
+        const trendLabels = {{ trend_labels | tojson }};
+        const trendData = {{ trend_data | tojson }};
+
+        // 1. Status Chart
+        new Chart(document.getElementById('statusChart'), {
+            type: 'doughnut',
+            data: {
+                labels: Object.keys(statusCounts),
+                datasets: [{
+                    data: Object.values(statusCounts),
+                    backgroundColor: ['#ef4444', '#f59e0b', '#10b981'],
+                    borderColor: '#111827',
+                    borderWidth: 2
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: {
+                    legend: {
+                        labels: { color: '#f3f4f6' }
+                    }
+                }
+            }
+        });
+
+        // 2. Category Chart
+        new Chart(document.getElementById('categoryChart'), {
+            type: 'bar',
+            data: {
+                labels: Object.keys(categoryCounts),
+                datasets: [{
+                    label: 'Tickets',
+                    data: Object.values(categoryCounts),
+                    backgroundColor: '#6366f1',
+                    borderRadius: 6
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: {
+                    legend: { display: false }
+                },
+                scales: {
+                    x: { ticks: { color: '#9ca3af' }, grid: { display: false } },
+                    y: { ticks: { color: '#9ca3af' }, grid: { color: 'rgba(255,255,255,0.05)' } }
+                }
+            }
+        });
+
+        // 3. Trend Chart
+        new Chart(document.getElementById('trendChart'), {
+            type: 'line',
+            data: {
+                labels: trendLabels,
+                datasets: [{
+                    label: 'Complaints Logged',
+                    data: trendData,
+                    borderColor: '#6366f1',
+                    backgroundColor: 'rgba(99, 102, 241, 0.15)',
+                    fill: true,
+                    tension: 0.3,
+                    borderWidth: 3
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false }
+                },
+                scales: {
+                    x: { ticks: { color: '#9ca3af' }, grid: { display: false } },
+                    y: { ticks: { color: '#9ca3af', stepSize: 1 }, grid: { color: 'rgba(255,255,255,0.05)' } }
+                }
+            }
+        });
+    });
+</script>
+{% endblock %}
