@@ -34,9 +34,4 @@ A modern ticketing and issue tracking web application for college campuses. It a
    ```
 4. Access the web interface at `http://127.0.0.1:5000`.
 
-## Demo Credentials
 
-- **Admin Account:** `admin@campus.edu` | Password: `admin123`
-- **Staff (IT Support):** `staff1@campus.edu` | Password: `staff123`
-- **Staff (Hostel warden):** `staff2@campus.edu` | Password: `staff123`
-- **Student Account:** `student@campus.edu` | Password: `student123`
